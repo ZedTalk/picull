@@ -18,6 +18,8 @@ Get the latest zip from the [Releases](../../releases) page. It contains Picull.
 
 - **Four ratings, one keypress each.** 1 Delete, 2 Heavy edit, 3 Light edit, 4 Great. Saved as colored Finder tags. No database.
 - **RAW, JPEG, HEIC** and anything else macOS can open. RAW + JPEG pairs (and .xmp/.aae sidecars) are handled as one photo.
+- **Ratings travel as XMP** to Lightroom, Bridge, Capture One and darktable: a `.xmp` sidecar for RAW files (existing sidecars are edited in place, develop settings untouched), and inside the file for JPEG and HEIC. Reject = rejected (-1), then 3, 4 and 5 stars. In Lightroom Classic, run Metadata > Read Metadata from Files.
+- **Apple Photos too.** Cull an album or a date range from your Photos library (⇧⌘O). Levels become albums (piCull - Best, also a Favorite; Keep; Maybe; Rejects), and Finish can delete the rejects to Recently Deleted after Photos asks you. Big sets open in parts of 500, and photos stored in iCloud show a quick preview while they download.
 - **1:1 zoom** for checking focus.
 - **Side-by-side compare** with linked zoom and pan.
 - **Burst detection** and a **Pick a winner** mode for choosing the best frame in a burst.

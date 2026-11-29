@@ -23,6 +23,8 @@ final class ImageLoader: @unchecked Sendable {
 
     /// True while the file is still an iCloud placeholder. Asks iCloud to fetch it.
     static func waitingOnCloud(_ url: URL) -> Bool {
+        // Photos downloads its own originals as needed.
+        guard url.isFileURL else { return false }
         let status = (try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]))?
             .ubiquitousItemDownloadingStatus
         guard status == .notDownloaded else { return false }
@@ -35,6 +37,7 @@ final class ImageLoader: @unchecked Sendable {
     func preview(_ url: URL) async -> CGImage? {
         if let hit = previews.object(forKey: url as NSURL) { return hit }
         let px = previewPixels
+        if PhotosLink.assetID(url) != nil { return await photosPreview(url) { _ in } }
         let img = await Task.detached(priority: .userInitiated) {
             Self.decode(url, maxPixel: px, minAcceptable: 1400, forceFull: false)
         }.value
@@ -47,8 +50,44 @@ final class ImageLoader: @unchecked Sendable {
         Task { _ = await preview(url) }
     }
 
+    /// Photos: use what's on the Mac if it can; otherwise say it's coming from iCloud
+    /// (`onCloud` gets the progress, or nil when it's not known yet) and download it.
+    func photosPreview(_ url: URL, onCloud: @escaping @MainActor (Double?) -> Void) async -> CGImage? {
+        if let hit = previews.object(forKey: url as NSURL) { return hit }
+        guard let id = PhotosLink.assetID(url) else { return nil }
+        let px = photosPreviewPixels
+        let local = await PhotosLink.request(id, maxPixel: px, network: false)
+        var img = local.image
+        if img == nil, local.inCloud, !Task.isCancelled {
+            await onCloud(nil)
+            img = await PhotosLink.request(id, maxPixel: px, network: true, progress: { p in
+                Task { @MainActor in onCloud(p) }
+            }).image
+        }
+        if let img { previews.setObject(img, forKey: url as NSURL) }
+        return img
+    }
+
+    /// Photos renders RAWs to order, so ask only for what the screen can show.
+    var photosPreviewPixels: Int { min(previewPixels, 2560) }
+
+    /// Photos: a sharper filmstrip thumbnail, downloaded if needed (small and quick).
+    func sharpThumb(_ url: URL) async -> CGImage? {
+        guard let id = PhotosLink.assetID(url) else { return nil }
+        let key = NSURL(string: url.absoluteString + "#sharp")!
+        if let hit = thumbs.object(forKey: key) { return hit }
+        let img = await PhotosLink.request(id, maxPixel: 240, network: true).image
+        if let img { thumbs.setObject(img, forKey: key) }
+        return img
+    }
+
     func full(_ url: URL) async -> CGImage? {
         if let hit = fulls.object(forKey: url as NSURL) { return hit }
+        if let id = PhotosLink.assetID(url) {
+            let img = await PhotosLink.image(id, maxPixel: nil)
+            if let img { fulls.setObject(img, forKey: url as NSURL) }
+            return img
+        }
         let img = await Task.detached(priority: .userInitiated) {
             Self.decode(url, maxPixel: 30000, minAcceptable: 0, forceFull: true)
         }.value
@@ -58,6 +97,13 @@ final class ImageLoader: @unchecked Sendable {
 
     func thumb(_ url: URL) async -> CGImage? {
         if let hit = thumbs.object(forKey: url as NSURL) { return hit }
+        if let id = PhotosLink.assetID(url) {
+            // Photos keeps small thumbnails on the Mac even when originals are in iCloud.
+            var img = await PhotosLink.request(id, maxPixel: 240, network: false, fast: true).image
+            if img == nil { img = await PhotosLink.request(id, maxPixel: 240, network: true, fast: true).image }
+            if let img { thumbs.setObject(img, forKey: url as NSURL) }
+            return img
+        }
         let img = await Task.detached(priority: .utility) {
             Self.decode(url, maxPixel: 240, minAcceptable: 120, forceFull: false)
         }.value
@@ -87,6 +133,7 @@ final class ImageLoader: @unchecked Sendable {
 
     /// Full pixel size as displayed (rotation applied).
     static func pixelSize(_ url: URL) -> CGSize? {
+        if let id = PhotosLink.assetID(url) { return PhotosLink.pixelSize(id) }
         guard let src = CGImageSourceCreateWithURL(url as CFURL, nil),
               let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
               let w = props[kCGImagePropertyPixelWidth] as? Double,
@@ -98,6 +145,7 @@ final class ImageLoader: @unchecked Sendable {
 
     /// Exposure details, e.g. "1/250 s · ƒ/5.6 · ISO 200 · 40 mm".
     static func shotInfo(_ url: URL) -> String? {
+        guard url.isFileURL else { return nil }
         guard let src = CGImageSourceCreateWithURL(url as CFURL, nil),
               let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
               let exif = props[kCGImagePropertyExifDictionary] as? [CFString: Any]

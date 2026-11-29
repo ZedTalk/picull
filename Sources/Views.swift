@@ -10,6 +10,7 @@ struct ContentView: View {
                 TopBar()
                 ProgressLine()
                 if let folder = lib.folder { PathBar(folder: folder) }
+                else if let scope = lib.photosScope { PhotosPathBar(title: scope.title) }
             }
             if lib.items.indices.contains(lib.index) {
                 if lib.mode == .showdown { ShowdownBanner() }
@@ -40,6 +41,7 @@ struct ContentView: View {
         }
         .overlay { if lib.showHelp { HelpOverlay() } }
         .sheet(isPresented: $lib.showFinish) { FinishSheet() }
+        .sheet(isPresented: $lib.showPhotosPicker) { PhotosPickerSheet() }
         .onAppear {
             lib.installKeyMonitor()
             lib.reopenLast()
@@ -53,7 +55,7 @@ struct ContentView: View {
             }
             return true
         }
-        .navigationTitle(lib.folder.map { "Picull — \($0.lastPathComponent)" } ?? "Picull")
+        .navigationTitle(lib.sourceTitle.map { "Picull — \($0)" } ?? "Picull")
         .frame(minWidth: 1060, minHeight: 640)
         .preferredColorScheme(.dark)
     }
@@ -74,8 +76,10 @@ struct TopBar: View {
     var body: some View {
         HStack(spacing: 12) {
             Button("Open Folder…") { lib.chooseFolder() }
-            if let folder = lib.folder {
-                Text(folder.lastPathComponent).fontWeight(.semibold).lineLimit(1).truncationMode(.middle).layoutPriority(-1)
+            Button("Photos…") { lib.showPhotosPicker = true }
+                .help("Cull an album or a date range from your Photos library (⇧⌘O)")
+            if let title = lib.sourceTitle {
+                Text(title).fontWeight(.semibold).lineLimit(1).truncationMode(.middle).layoutPriority(-1)
             }
             if !lib.items.isEmpty {
                 Text("\(lib.index + 1) of \(lib.items.count)  ·  \(lib.ratedCount) rated")
@@ -155,17 +159,218 @@ struct PathBar: View {
     }
 }
 
+/// Where the photos come from when culling inside Photos, and which part is open.
+struct PhotosPathBar: View {
+    @EnvironmentObject var lib: Library
+    let title: String
+    var body: some View {
+        HStack(spacing: 6) {
+            Button {
+                NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Photos.app"))
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "photo.on.rectangle")
+                    Text("Photos  ›  \(title)").lineLimit(1).truncationMode(.middle)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Open Photos")
+            Spacer()
+            if let part = lib.photosPart {
+                Button { lib.previousPart() } label: { Image(systemName: "chevron.left") }
+                    .buttonStyle(.plain)
+                    .disabled(!lib.hasPreviousPart)
+                    .help("Previous part (⌘[)")
+                Text(PhotosLink.partLabel(part, total: lib.photosTotal)).monospacedDigit()
+                Button { lib.nextPart() } label: { Image(systemName: "chevron.right") }
+                    .buttonStyle(.plain)
+                    .disabled(!lib.hasNextPart)
+                    .help("Next part (⌘])")
+            }
+        }
+        .focusable(false)
+        .font(.callout)
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 14).padding(.vertical, 4)
+        .background(Color(white: 0.09))
+    }
+}
+
+/// Pick an album or a date range from the Photos library.
+struct PhotosPickerSheet: View {
+    /// Used by the live test to open the picker on a date range.
+    static var startByDate = false
+    static var startFrom: Date?
+    @EnvironmentObject var lib: Library
+    @State private var access = PhotosLink.access
+    @State private var albums: [PhotosLink.Album] = []
+    @State private var loadingAlbums = false
+    @State private var selected: String?
+    @State private var byDate = false
+    @State private var from = Calendar.current.date(byAdding: .day, value: -7, to: Calendar.current.startOfDay(for: Date()))!
+    @State private var to = Date()
+    @State private var dateCount = 0
+    @State private var inParts = true
+    @State private var suggestion: (end: Date, count: Int)?
+
+    private var range: (Date, Date) {
+        let cal = Calendar.current
+        let start = cal.startOfDay(for: min(from, to))
+        let end = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: max(from, to)))!
+        return (start, end)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Cull from Photos").font(.title2.bold())
+            switch access {
+            case .undecided:
+                Text("piCull needs your permission to see and organize your Photos library.")
+                Button("Allow Access…") {
+                    Task { access = await PhotosLink.requestAccess(); load() }
+                }
+            case .denied:
+                Text("piCull isn't allowed to use your Photos library. You can turn it on in System Settings > Privacy & Security > Photos.")
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Open Privacy Settings") { PhotosLink.openPrivacySettings() }
+            case .allowed, .limited:
+                if access == .limited {
+                    Text("piCull can only see the photos you chose to share with it.")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
+                Picker("", selection: $byDate) {
+                    Text("Album").tag(false)
+                    Text("Date range").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                if byDate {
+                    DatePicker("From", selection: $from, displayedComponents: .date)
+                    DatePicker("To", selection: $to, displayedComponents: .date)
+                    Text("\(dateCount) photos").foregroundStyle(.secondary)
+                } else if loadingAlbums {
+                    ProgressView().frame(maxWidth: .infinity, minHeight: 240)
+                } else if albums.isEmpty {
+                    Text("No albums with photos. Try a date range instead.").foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, minHeight: 240)
+                } else {
+                    List(albums, selection: $selected) { a in
+                        HStack {
+                            Text(a.title)
+                            Spacer()
+                            Text("\(a.count)").foregroundStyle(.secondary).monospacedDigit()
+                        }
+                        .tag(a.id)
+                    }
+                    .frame(height: 260)
+                }
+                if let n = selectedCount, n > PhotosLink.partSize { bigSetWarning(n) }
+                Text("Ratings show up in Photos as albums: piCull - Best (also a Favorite), Keep, Maybe and Rejects.")
+                    .font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack {
+                Spacer()
+                Button("Cancel") { lib.showPhotosPicker = false }.keyboardShortcut(.cancelAction)
+                Button("Open") { open() }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!canOpen)
+            }
+        }
+        .padding(22)
+        .frame(width: 480)
+        .onAppear {
+            if Self.startByDate { byDate = true }
+            if let f = Self.startFrom { from = f }
+            load()
+        }
+        .onChange(of: from) { _ in countDates() }
+        .onChange(of: to) { _ in countDates() }
+        .onChange(of: byDate) { _ in countDates() }
+    }
+
+    private var selectedCount: Int? {
+        byDate ? dateCount : albums.first { $0.id == selected }?.count
+    }
+
+    /// Big sets: say so, and offer parts or a narrower date range.
+    private func bigSetWarning(_ n: Int) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("\(n.formatted()) photos is a lot to load at once, and can make piCull slow.",
+                  systemImage: "exclamationmark.triangle.fill")
+                .foregroundStyle(.yellow)
+                .fixedSize(horizontal: false, vertical: true)
+            Picker("", selection: $inParts) {
+                Text("Open in parts of \(PhotosLink.partSize) (recommended)").tag(true)
+                Text("Open all \(n.formatted()) at once").tag(false)
+            }
+            .pickerStyle(.radioGroup)
+            .labelsHidden()
+            if byDate, let s = suggestion {
+                HStack {
+                    Text("Or narrow the dates to \(s.count.formatted()) photos, up to \(Calendar.current.date(byAdding: .day, value: -1, to: s.end)!.formatted(date: .abbreviated, time: .omitted)).")
+                        .font(.callout)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    Button("Use These Dates") {
+                        to = Calendar.current.date(byAdding: .day, value: -1, to: s.end)!
+                    }
+                }
+            }
+        }
+        .padding(10)
+        .background(Color.yellow.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    private var canOpen: Bool {
+        guard access == .allowed || access == .limited else { return false }
+        return byDate ? dateCount > 0 : selected != nil
+    }
+
+    private func load() {
+        guard access == .allowed || access == .limited, albums.isEmpty else { return }
+        loadingAlbums = true
+        Task {
+            let found = await Task.detached { PhotosLink.albums() }.value
+            albums = found
+            loadingAlbums = false
+        }
+        countDates()
+    }
+
+    private func countDates() {
+        guard byDate, access == .allowed || access == .limited else { return }
+        let (a, b) = range
+        dateCount = PhotosLink.countPhotos(from: a, to: b)
+        suggestion = dateCount > PhotosLink.partSize ? PhotosLink.suggestedEnd(from: a, to: b) : nil
+    }
+
+    private func open() {
+        lib.showPhotosPicker = false
+        if byDate {
+            let (a, b) = range
+            lib.openPhotos(.dates(from: a, to: b), inParts: inParts)
+        } else if let id = selected, let album = albums.first(where: { $0.id == id }) {
+            lib.openPhotos(.album(id: album.id, title: album.title), inParts: inParts)
+        }
+    }
+}
+
 struct EmptyState: View {
     @EnvironmentObject var lib: Library
     var body: some View {
         VStack(spacing: 16) {
-            Text(lib.folder == nil ? "Open a folder of photos to start" : "No photos left in this folder")
+            Text(lib.sourceTitle == nil ? "Open a folder of photos to start" : "No photos left here")
                 .font(.title2)
-            Text("You can also drag a folder onto this window.")
+            Text("You can also drag a folder onto this window, or cull an album from your Photos library.")
                 .foregroundStyle(.secondary)
-            Button("Open Folder…") { lib.chooseFolder() }
-                .controlSize(.large)
-                .focusable(false)
+            HStack(spacing: 12) {
+                Button("Open Folder…") { lib.chooseFolder() }
+                Button("Open from Photos…") { lib.showPhotosPicker = true }
+            }
+            .controlSize(.large)
+            .focusable(false)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -186,6 +391,9 @@ struct PhotoPane: View {
     @State private var fullSize: CGSize?
     @State private var failed = false
     @State private var inCloud = false
+    @State private var cloudProgress: Double?
+    /// Showing Photos' small thumbnail while the full preview loads.
+    @State private var lowRes = false
     @State private var info: String?
     @State private var dragStart: CGPoint?
 
@@ -264,6 +472,19 @@ struct PhotoPane: View {
         }
         .overlay(alignment: .topLeading) { nameLabel }
         .overlay(alignment: .topTrailing) { RatingBadge(rating: item.rating).padding(10) }
+        .overlay(alignment: .bottomLeading) {
+            if inCloud && image != nil {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Downloading full size from iCloud" + (cloudProgress.map { " · \(Int($0 * 100))%" } ?? "…"))
+                }
+                .font(.callout)
+                .padding(.horizontal, 12).padding(.vertical, 6)
+                .background(.black.opacity(0.6), in: Capsule())
+                .padding(12)
+                .allowsHitTesting(false)
+            }
+        }
         .overlay(alignment: .bottom) {
             if lib.mode == .showdown {
                 Text(slot == 0 ? "←  keep this one" : "keep this one  →")
@@ -277,6 +498,23 @@ struct PhotoPane: View {
             if isActive { Rectangle().strokeBorder(Color.accentColor, lineWidth: 3).allowsHitTesting(false) }
         }
         .task {
+            if PhotosLink.assetID(item.display) != nil {
+                // Photos: show its quick thumbnail at once, then the full preview,
+                // saying so if that has to come from iCloud.
+                if image == nil {
+                    image = await ImageLoader.shared.thumb(item.display)
+                    lowRes = image != nil
+                }
+                let preview = await ImageLoader.shared.photosPreview(item.display) { p in
+                    inCloud = true
+                    cloudProgress = p
+                }
+                if Task.isCancelled { return }
+                if let preview { image = preview; lowRes = false } else if image == nil { failed = true }
+                inCloud = false
+                fullSize = ImageLoader.pixelSize(item.display)
+                return
+            }
             if image == nil {
                 // Wait for iCloud rather than showing a blank or broken photo.
                 while ImageLoader.waitingOnCloud(item.display) {
@@ -442,6 +680,9 @@ struct ThumbCell: View {
                 if Task.isCancelled { return }
             }
             img = await ImageLoader.shared.thumb(item.display)
+            // Photos with originals in iCloud only keep a tiny thumbnail on the Mac.
+            if let small = img, max(small.width, small.height) < 160,
+               let sharp = await ImageLoader.shared.sharpThumb(item.display) { img = sharp }
         }
     }
 }
@@ -478,13 +719,49 @@ struct FinishSheet: View {
     @AppStorage("finishMove3") private var move3 = true
     @AppStorage("finishMove2") private var move2 = false
 
+    @State private var deleteRejects = false
+
     var body: some View {
+        if lib.isPhotos { photosBody } else { folderBody }
+    }
+
+    /// Photos: ratings are already in the albums; deleting rejects is optional.
+    private var photosBody: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Finish").font(.title2.bold())
+            Text("Your ratings are already in Photos: piCull - Best (also marked as Favorites), Keep, Maybe and Rejects.")
+                .fixedSize(horizontal: false, vertical: true)
+            Toggle("Delete the \(lib.count(.delete)) rated 1 (Delete) from Photos", isOn: $deleteRejects)
+                .disabled(lib.count(.delete) == 0)
+            Text("Photos will ask you to confirm. Deleted photos stay in Recently Deleted for 30 days, so you can still get them back.")
+                .font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Spacer()
+                Button("Cancel") { lib.showFinish = false }.keyboardShortcut(.cancelAction)
+                Button("Done") {
+                    lib.showFinish = false
+                    lib.finishPhotos(deleteRejects: deleteRejects && lib.count(.delete) > 0)
+                }
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(22)
+        .frame(width: 460)
+    }
+
+    private var folderBody: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Finish this folder").font(.title2.bold())
             Toggle("Move \(lib.count(.great)) rated 4 (Great) to “\(Library.editFolderName)”", isOn: $move4)
             Toggle("Move \(lib.count(.lightEdit)) rated 3 (Light edit) to “\(Library.editFolderName)”", isOn: $move3)
             Toggle("Move \(lib.count(.heavyEdit)) rated 2 (Heavy edit) to “\(Library.editFolderName)”", isOn: $move2)
             Toggle("Send \(lib.count(.delete)) rated 1 (Delete) to the Trash", isOn: $trash1)
+            if UserDefaults.standard.object(forKey: "writeXMP") as? Bool ?? true {
+                Text(lightroomNote)
+                    .font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Text("Photos you don't move stay where they are and keep their tags. Trashed photos can be put back from the Trash. This step can't be undone with ⌘Z.")
                 .font(.callout).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -523,9 +800,12 @@ struct HelpOverlay: View {
         ("C", "Compare two photos side by side"),
         ("W", "Pick a winner from a burst"),
         ("   then 1–4", "Rate the outlined photo, carry on with the other"),
-        ("Delete", "Move this photo to the Trash right now"),
+        ("Delete", "Move this photo to the Trash right now (folders only)"),
+        ("⇧⌘O", "Cull an album or date range from Photos"),
+        ("⌘]  ⌘[", "Next / previous part of a big Photos set"),
         ("⌘Z", "Undo"),
         ("⌘↩", "Finish: move the keepers, trash the 1s"),
+        ("XMP", "Ratings also go to Lightroom, Bridge, Capture One and darktable. In Lightroom Classic, run Metadata > Read Metadata from Files."),
     ]
     var body: some View {
         ZStack {
@@ -547,18 +827,32 @@ struct HelpOverlay: View {
     }
 }
 
+/// Lightroom Classic doesn't notice sidecar changes on its own.
+let lightroomNote = "Lightroom Classic: select the photos and choose Metadata > Read Metadata from Files to pick up new ratings. darktable: for photos it has already imported, turn on \"look for updated XMP files on startup\" in its storage preferences."
+
 struct SettingsView: View {
     @AppStorage("autoAdvance") private var autoAdvance = true
     @AppStorage("burstGap") private var burstGap = 3.0
+    @AppStorage("writeXMP") private var writeXMP = true
+    @AppStorage("createDarktableSidecars") private var createDarktableSidecars = false
     var body: some View {
         Form {
             Toggle("Go to the next photo after rating", isOn: $autoAdvance)
+            Toggle("Save ratings as XMP for Lightroom, Bridge, Capture One and darktable", isOn: $writeXMP)
+            Text("RAW files get a .xmp sidecar. JPEG and HEIC files get the rating saved inside them. \(lightroomNote)")
+                .font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Toggle("darktable user: also create darktable sidecars (photo.ORF.xmp)", isOn: $createDarktableSidecars)
+                .disabled(!writeXMP)
+            Text("darktable only reads its own sidecars. piCull always updates them when they exist. Turn this on so darktable also sees ratings for photos it hasn't imported yet. It adds one small file per rated photo.")
+                .font(.callout).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             Stepper("Photos within \(Int(burstGap)) s of each other count as a burst",
                     value: $burstGap, in: 1...60, step: 1)
             Text("The burst setting applies the next time you open a folder.")
                 .font(.callout).foregroundStyle(.secondary)
         }
         .padding(20)
-        .frame(width: 440)
+        .frame(width: 520)
     }
 }

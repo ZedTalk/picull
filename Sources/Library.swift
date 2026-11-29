@@ -8,7 +8,7 @@ struct PhotoItem: Identifiable {
     let id: String
     let name: String
     let display: URL
-    let files: [URL]
+    var files: [URL]
     var rating: Rating?
     var date: Date?
     var burst: Int?
@@ -29,6 +29,12 @@ final class ZoomState: ObservableObject {
 @MainActor
 final class Library: ObservableObject {
     @Published var folder: URL?
+    /// Set while culling inside the Photos library instead of a folder.
+    @Published var photosScope: PhotosLink.Scope?
+    @Published var showPhotosPicker = false
+    /// Which part of a big Photos set is open (nil when it's all open at once).
+    @Published var photosPart: Int?
+    @Published var photosTotal = 0
     @Published var items: [PhotoItem] = []
     /// The photo in the left (or only) pane.
     @Published var index = 0
@@ -78,6 +84,20 @@ final class Library: ObservableObject {
 
     static let editFolderName = "To Edit"
 
+    // Photos library
+    var photosBackend: PhotosBackend = PhotoKitBackend.shared
+    lazy var photosStore = PhotosRatingStore()
+    private var photosChain: Task<Void, Never>?
+    var isPhotos: Bool { photosScope != nil }
+    /// What's being culled: the folder's name, or the album or dates in Photos.
+    var sourceTitle: String? { folder?.lastPathComponent ?? photosScope?.title }
+
+    /// Also save ratings as XMP for Lightroom, Bridge, Capture One and darktable.
+    var writeXMP: Bool { UserDefaults.standard.object(forKey: "writeXMP") as? Bool ?? true }
+    /// Also create darktable's own sidecar (photo.ORF.xmp) when there isn't one yet,
+    /// so darktable sees the rating on first import. Off by default: it adds a file per photo.
+    var createDarktableSidecars: Bool { UserDefaults.standard.bool(forKey: "createDarktableSidecars") }
+
     var autoAdvance: Bool { UserDefaults.standard.object(forKey: "autoAdvance") as? Bool ?? true }
     var burstGap: Double {
         let v = UserDefaults.standard.double(forKey: "burstGap")
@@ -96,7 +116,7 @@ final class Library: ObservableObject {
     }
 
     func reopenLast() {
-        guard folder == nil, let path = UserDefaults.standard.string(forKey: "lastFolder") else { return }
+        guard folder == nil, photosScope == nil, let path = UserDefaults.standard.string(forKey: "lastFolder") else { return }
         var isDir: ObjCBool = false
         if FileManager.default.fileExists(atPath: path, isDirectory: &isDir), isDir.boolValue {
             open(URL(fileURLWithPath: path))
@@ -119,8 +139,82 @@ final class Library: ObservableObject {
     func open(_ url: URL, loadDatesInBackground: Bool = true) {
         generation += 1
         folder = url
+        photosScope = nil
+        photosPart = nil
         UserDefaults.standard.set(url.path, forKey: "lastFolder")
-        items = Self.scan(url)
+        show(Self.scan(url))
+        if loadDatesInBackground { loadDates() }
+    }
+
+    // MARK: Opening from Photos
+
+    /// Loads photos from Photos. Replaceable so the self-test can use made-up items.
+    lazy var photosLoader: (PhotosLink.Scope, Range<Int>?) -> (items: [PhotoItem], total: Int) = { [unowned self] scope, range in
+        PhotosLink.items(for: scope, range: range, store: self.photosStore)
+    }
+
+    /// Opens an album or date range. A big one opens in parts of 500 if `inParts`.
+    func openPhotos(_ scope: PhotosLink.Scope, inParts: Bool = true) {
+        if inParts {
+            openPart(0, of: scope)
+        } else {
+            let loaded = photosLoader(scope, nil)
+            photosPart = nil
+            photosTotal = loaded.total
+            openPhotos(scope, items: loaded.items)
+        }
+    }
+
+    func openPart(_ part: Int, of scope: PhotosLink.Scope? = nil) {
+        guard let scope = scope ?? photosScope else { return }
+        let size = PhotosLink.partSize
+        let loaded = photosLoader(scope, PhotosLink.partRange(part, total: Int.max, size: size))
+        photosTotal = loaded.total
+        photosPart = loaded.total > size ? part : nil
+        openPhotos(scope, items: loaded.items)
+        if let p = photosPart { say(PhotosLink.partLabel(p, total: photosTotal)) }
+    }
+
+    var photosPartCount: Int { PhotosLink.partCount(total: photosTotal) }
+    var hasNextPart: Bool { photosPart.map { $0 + 1 < photosPartCount } ?? false }
+    var hasPreviousPart: Bool { (photosPart ?? 0) > 0 }
+    func nextPart() { if hasNextPart, let p = photosPart { openPart(p + 1) } }
+    func previousPart() { if hasPreviousPart, let p = photosPart { openPart(p - 1) } }
+
+    /// What to say after rating the last photo.
+    private var endOfSetMessage: String {
+        if hasNextPart { return "That was the last photo in this part. Next part: ⌘]" }
+        return unratedOnly ? "Nothing left unrated. Finish with ⌘↩ when ready."
+                           : "That was the last photo. Finish with ⌘↩ when ready."
+    }
+
+    /// Also used by the self-test, with made-up items and a fake Photos.
+    func openPhotos(_ scope: PhotosLink.Scope, items newItems: [PhotoItem]) {
+        generation += 1
+        folder = nil
+        photosScope = scope
+        show(newItems)
+        // Photos already knows when each photo was taken.
+        var dates: [String: Date] = [:]
+        for item in newItems { if let d = item.date { dates[item.id] = d } }
+        applyDates(dates)
+        if newItems.isEmpty { say("No photos there.") }
+    }
+
+    /// Waits until every change sent to Photos has been made (used by the self-test).
+    func photosSettled() async { await photosChain?.value }
+
+    /// Changes in Photos run one after another, in the order you made them.
+    private func enqueuePhotos(_ work: @escaping @MainActor () async -> Void) {
+        let previous = photosChain
+        photosChain = Task { @MainActor in
+            await previous?.value
+            await work()
+        }
+    }
+
+    private func show(_ newItems: [PhotoItem]) {
+        items = newItems
         mode = .single
         right = nil
         activePane = 0
@@ -129,7 +223,6 @@ final class Library: ObservableObject {
         zoom.on = false
         // Pick up where you left off: the first photo with no rating yet.
         index = items.firstIndex(where: { $0.rating == nil }) ?? 0
-        if loadDatesInBackground { loadDates() }
     }
 
     private static let sidecars: Set<String> = ["xmp", "aae"]
@@ -152,7 +245,10 @@ final class Library: ObservableObject {
         for u in urls {
             let ext = u.pathExtension.lowercased()
             guard kind(ext).image || sidecars.contains(ext) else { continue }
-            groups[u.deletingPathExtension().lastPathComponent.lowercased(), default: []].append(u)
+            // darktable names its sidecar photo.ORF.xmp: group it with photo.ORF too.
+            var base = u.deletingPathExtension()
+            if ext == "xmp", kind(base.pathExtension.lowercased()).image { base = base.deletingPathExtension() }
+            groups[base.lastPathComponent.lowercased(), default: []].append(u)
         }
         var out: [PhotoItem] = []
         for (key, files) in groups {
@@ -161,7 +257,24 @@ final class Library: ObservableObject {
             // Show the JPEG/HEIC of a pair when there is one: it loads faster.
             guard let display = images.first(where: { !kind($0.pathExtension.lowercased()).raw }) ?? images.first
             else { continue }
-            let rating = FinderTags.rating(of: display) ?? images.lazy.compactMap { FinderTags.rating(of: $0) }.first
+            let tagged = FinderTags.rating(of: display) ?? images.lazy.compactMap { FinderTags.rating(of: $0) }.first
+            // XMP, for ratings made in piCull or in other apps: piCull's own field wins,
+            // then the Finder tag, then the star rating mapped to the four levels.
+            var xmp = XMPRating.Found()
+            if let sidecar = files.first(where: { XMPRating.isStandardSidecar($0, of: key) }) {
+                xmp = XMPRating.readSidecar(sidecar)
+            }
+            // darktable's own sidecar: only piCull's field counts, because darktable
+            // gives every imported photo a default star rating.
+            if !xmp.hasLevel, let dt = files.first(where: { XMPRating.isDarktableSidecar($0) }) {
+                let found = XMPRating.readSidecar(dt)
+                if found.hasLevel { xmp = found }
+            }
+            if !xmp.hasLevel, XMPRating.kind(of: display) == .embedded {
+                let embedded = XMPRating.readEmbedded(display)
+                if !embedded.isEmpty { xmp = embedded }
+            }
+            let rating = xmp.hasLevel ? xmp.level : (tagged ?? xmp.rating)
             let name = images.count > 1
                 ? display.deletingPathExtension().lastPathComponent + " (" +
                     images.map { $0.pathExtension.uppercased() }.joined(separator: "+") + ")"
@@ -292,12 +405,84 @@ final class Library: ObservableObject {
     /// Writes the tag to every file of the photo. Returns false if the disk refused.
     @discardableResult
     private func apply(_ r: Rating?, to i: Int) -> Bool {
+        if isPhotos { applyInPhotos(r, to: i); return true }
+        // XMP first: rewriting a JPEG or HEIC swaps in a new file, and the Finder tag
+        // has to land on that new file.
+        if writeXMP { saveXMP(r, at: i) }
         var ok = true
         for f in items[i].files {
             do { try FinderTags.setRating(r, on: f) } catch { ok = false }
         }
         if ok { items[i].rating = r } else { say("Couldn't write the tag. Is this disk read-only?") }
         return ok
+    }
+
+    /// Writes the rating to each RAW's sidecar and into each JPEG/HEIC.
+    /// A problem here is reported but never blocks the rating itself.
+    private func saveXMP(_ r: Rating?, at i: Int) {
+        var problems: [String] = []
+        var sidecarDone = false
+        for f in items[i].files {
+            do {
+                // darktable reads its own photo.ORF.xmp (or photo.JPG.xmp), and it wins over
+                // anything else: update it if it exists.
+                if XMPRating.kind(of: f) != .none {
+                    if let dt = items[i].files.first(where: {
+                        $0.lastPathComponent.lowercased() == f.lastPathComponent.lowercased() + ".xmp" }) {
+                        try XMPRating.writeSidecar(r, at: dt)
+                    } else if createDarktableSidecars {
+                        let dt = f.appendingPathExtension("xmp")
+                        if try XMPRating.writeSidecar(r, at: dt) { items[i].files.append(dt) }
+                    }
+                }
+                switch XMPRating.kind(of: f) {
+                case .sidecar:
+                    // RAW+RAW pairs share one standard sidecar; write it once.
+                    guard !sidecarDone else { continue }
+                    sidecarDone = true
+                    let sidecar = items[i].files.first { XMPRating.isStandardSidecar($0, of: items[i].id) }
+                        ?? XMPRating.defaultSidecar(for: f)
+                    if try XMPRating.writeSidecar(r, at: sidecar) {
+                        // New sidecar: keep it with its photo when it is moved or trashed.
+                        items[i].files.append(sidecar)
+                    }
+                case .embedded:
+                    try XMPRating.writeEmbedded(r, to: f)
+                case .none:
+                    break
+                }
+            } catch {
+                problems.append(error.localizedDescription)
+            }
+        }
+        if let first = problems.first { say(first) }
+    }
+
+    /// Photos: the level goes in piCull's database, and the photo goes into the matching
+    /// piCull album (only one). Great also makes it a Favorite; if piCull did that,
+    /// moving it to another level takes the Favorite away again.
+    private func applyInPhotos(_ r: Rating?, to i: Int) {
+        let id = items[i].id
+        items[i].rating = r
+        let backend = photosBackend, store = photosStore
+        enqueuePhotos { [weak self] in
+            let previous = store.entry(id)
+            var byPicull = previous?.favoritedByPicull ?? false
+            var favorite: Bool?
+            if r == .great {
+                if byPicull { favorite = true }
+                else if !backend.isFavorite(id) { favorite = true; byPicull = true }
+            } else if byPicull {
+                favorite = false
+                byPicull = false
+            }
+            do {
+                try await backend.apply(id, level: r, favorite: favorite)
+                store.set(id, r.map { PhotosRatingStore.Entry(level: $0.rawValue, favoritedByPicull: byPicull) })
+            } catch {
+                self?.say("Couldn't update Photos: \(error.localizedDescription)")
+            }
+        }
     }
 
     private func rate(_ r: Rating?, at i: Int) -> Bool {
@@ -320,8 +505,7 @@ final class Library: ObservableObject {
             if let t = nextAllowed(from: from, step: 1) ?? (unratedOnly ? nextAllowed(from: -1, step: 1) : nil) {
                 index = t
             } else {
-                say(unratedOnly ? "Nothing left unrated. Finish with ⌘↩ when ready."
-                                : "That was the last photo. Finish with ⌘↩ when ready.")
+                say(endOfSetMessage)
             }
         case .compare:
             _ = rate(r, at: activePane == 0 ? index : (right ?? index))
@@ -465,6 +649,10 @@ final class Library: ObservableObject {
     // MARK: Trash right now
 
     private func trashCurrent() {
+        if isPhotos {
+            say("In Photos, press 1 to mark it as a reject. Finish can then delete all rejects, after Photos asks you.")
+            return
+        }
         guard mode == .single, items.indices.contains(index) else {
             say("Press 1 to mark it for deletion instead.")
             return
@@ -489,6 +677,32 @@ final class Library: ObservableObject {
     }
 
     // MARK: Finish
+
+    /// Photos: the albums are already up to date. Optionally delete the rejects,
+    /// which Photos confirms first and keeps in Recently Deleted for 30 days.
+    func finishPhotos(deleteRejects: Bool) {
+        if mode != .single { endShowdown(finished: false) }
+        guard deleteRejects else { say("Done. Your ratings are in the piCull albums in Photos."); return }
+        let ids = items.filter { $0.rating == .delete }.map(\.id)
+        guard !ids.isEmpty else { say("No rejects to delete."); return }
+        let backend = photosBackend, store = photosStore
+        enqueuePhotos { [weak self] in
+            guard let self else { return }
+            do {
+                guard try await backend.delete(ids) else { self.say("Nothing was deleted."); return }
+                let gone = Set(ids)
+                for id in ids { store.set(id, nil) }
+                let current = self.items.indices.contains(self.index) ? self.items[self.index].id : nil
+                self.items.removeAll { gone.contains($0.id) }
+                self.index = current.flatMap { c in self.items.firstIndex { $0.id == c } } ?? min(self.index, max(self.items.count - 1, 0))
+                self.right = nil
+                self.undoStack.removeAll()
+                self.say("Deleted \(ids.count). They're in Recently Deleted in Photos for 30 days.")
+            } catch {
+                self.say("Couldn't delete: \(error.localizedDescription)")
+            }
+        }
+    }
 
     /// Trashes the 1s and moves the chosen ratings into "To Edit".
     func performFinish(trashOnes: Bool, move: Set<Rating>) {

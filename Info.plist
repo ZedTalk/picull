@@ -22,5 +22,7 @@
 	<string>14.0</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>piCull shows the photos in the album or dates you pick, and saves your ratings as piCull albums and Favorites.</string>
 </dict>
 </plist>

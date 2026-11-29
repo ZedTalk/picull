@@ -7,7 +7,11 @@ enum Main {
     static func main() {
         let args = CommandLine.arguments
         if let i = args.firstIndex(of: "--selftest"), i + 1 < args.count {
-            exit(SelfTest.run(in: URL(fileURLWithPath: args[i + 1])) ? 0 : 1)
+            let root = URL(fileURLWithPath: args[i + 1])
+            let main = SelfTest.run(in: root)
+            let xmp = XMPSelfTest.run(in: root)
+            let photos = PhotosSelfTest.run(in: root)
+            exit(main && xmp && photos ? 0 : 1)
         }
         PhotoRaterApp.main()
     }
@@ -18,6 +22,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.activate(ignoringOtherApps: true)
         debugSnapshotIfAsked()
+        let args = CommandLine.arguments
+        if let i = args.firstIndex(of: "--photosraw"), i + 1 < args.count {
+            let path = args[i + 1]
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                Task { @MainActor in await PhotosRawCheck.run(log: path) }
+            }
+        }
+        if let i = args.firstIndex(of: "--photosparts"), i + 2 < args.count {
+            let path = args[i + 1], shots = args[i + 2]
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                Task { @MainActor in await PhotosPartsLiveTest.run(log: path, shots: shots) }
+            }
+        }
+        if let i = args.firstIndex(of: "--photostest"), i + 1 < args.count {
+            let path = args[i + 1]
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                Task { @MainActor in await PhotosLiveTest.run(log: path) }
+            }
+        }
     }
 
     /// Debug aid: `--snapshot out.png [--keys "c>z"]` presses those keys
@@ -67,6 +90,9 @@ struct PhotoRaterApp: App {
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("Open Folder…") { lib.chooseFolder() }.keyboardShortcut("o")
+                Button("Open from Photos…") { lib.showPhotosPicker = true }.keyboardShortcut("o", modifiers: [.command, .shift])
+                Button("Next Part") { lib.nextPart() }.keyboardShortcut("]")
+                Button("Previous Part") { lib.previousPart() }.keyboardShortcut("[")
             }
             CommandGroup(replacing: .undoRedo) {
                 Button("Undo") { lib.undo() }.keyboardShortcut("z")
