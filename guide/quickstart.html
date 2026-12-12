@@ -43,6 +43,9 @@
   .shot { border-radius: 7pt; overflow: hidden; border: 0.75pt solid #c7c7cc; background: #1e1e1e; }
   /* The capture has an empty title strip at the top; pull it out of view. */
   .shot img { display: block; width: 100%; margin-top: -3%; }
+  figure.narrow { width: 62%; }
+  code { font-family: "SF Mono", Menlo, monospace; font-size: 9pt; background: #f5f5f7; padding: 0 3pt; border-radius: 3pt; }
+  .pagebreak h3:first-child, h3.first { margin-top: 0; }
   figcaption { font-size: 9pt; color: #6e6e73; margin-top: 5pt; text-align: center; }
   .note { background: #f5f5f7; border-radius: 7pt; padding: 8pt 11pt; margin: 8pt 0; break-inside: avoid; }
   .note p:last-child, .note ul:last-child { margin-bottom: 0; }
@@ -59,7 +62,7 @@
 <h1>Picull <span class="beta">Beta</span></h1>
 <p class="tagline">Quickstart guide: fast photo culling for Mac</p>
 
-<p class="lede">Picull does one job: it helps you get through a folder of photos quickly and decide what is worth keeping. Open a folder, arrow through it, and press one key per photo. It never edits a photo, and there is no library to import into.</p>
+<p class="lede">Picull does one job: it helps you get through a pile of photos quickly and decide what is worth keeping. Open a folder, or an album in your Photos library, arrow through it, and press one key per photo. It never edits a photo, and there is nothing to import.</p>
 
 <figure>
   <div class="shot"><img src="single.jpg" alt="The Picull window showing one photo, its rating, and the filmstrip"></div>
@@ -75,6 +78,8 @@
       <li>Side-by-side compare with linked 1:1 zoom</li>
       <li>A head-to-head mode for picking the best of a burst</li>
       <li>One step to move keepers to a "To Edit" folder and send rejects to the Trash</li>
+      <li>Ratings that show up in Lightroom, Bridge, Capture One and darktable</li>
+      <li>Culling inside your Apple Photos library, too</li>
     </ul>
   </div>
   <div>
@@ -165,6 +170,73 @@
 </div>
 
 <div class="pagebreak">
+<h2 class="first">Ratings in Lightroom, Bridge, Capture One and darktable</h2>
+<p>Besides the Finder tag, Picull saves each rating as standard XMP, the format photo apps share. It's on by default, with a switch in Picull &gt; Settings.</p>
+<ul>
+  <li><b>RAW files</b> get a sidecar beside them: <code>P7090109.ORF</code> gets <code>P7090109.xmp</code>. If a sidecar already exists, for example one Lightroom wrote, Picull changes only the rating and leaves everything else exactly as it was, develop settings and keywords included.</li>
+  <li><b>JPEG and HEIC files</b> get the rating saved inside the file, which is where photo apps look for it. Only the rating changes; the image itself is not re-encoded.</li>
+  <li><b>Sidecars travel with their photo.</b> Finish moves or trashes them together.</li>
+</ul>
+<table>
+  <tr><th>Picull</th><th>Saved as</th><th>Shows up as</th></tr>
+  <tr><td><span class="chip r1">1 Delete</span></td><td>Rating -1</td><td>Rejected</td></tr>
+  <tr><td><span class="chip r2">2 Heavy edit</span></td><td>Rating 3</td><td>3 stars</td></tr>
+  <tr><td><span class="chip r3">3 Light edit</span></td><td>Rating 4</td><td>4 stars</td></tr>
+  <tr><td><span class="chip r4">4 Great</span></td><td>Rating 5</td><td>5 stars</td></tr>
+  <tr><td class="muted">Not rated</td><td>Rating 0</td><td class="muted">No stars</td></tr>
+</table>
+<p>Picull also stores its own exact level in the same XMP, so nothing is lost on the way back. When you open a folder, Picull reads ratings from XMP too, including stars set in other apps: 5 stars opens as 4 Great, 4 as 3 Light edit, 1 to 3 as 2 Heavy edit, and rejected as 1 Delete.</p>
+<div class="note">
+  <p><b>Lightroom Classic</b> doesn't notice changed sidecars on its own. Select the photos and choose Metadata &gt; Read Metadata from Files.</p>
+  <p><b>darktable</b> reads only its own sidecars (<code>P7090109.ORF.xmp</code>). Picull updates those whenever they exist. To have darktable see ratings for photos it hasn't imported yet, turn on "also create darktable sidecars" in Settings; it adds one small file per rated photo. For photos darktable already knows, turn on "look for updated XMP files on startup" in its storage preferences.</p>
+</div>
+<figure class="narrow">
+  <div class="shot"><img src="settings.jpg" alt="Picull's Settings window"></div>
+  <figcaption>Picull &gt; Settings.</figcaption>
+</figure>
+</div>
+
+<div class="pagebreak">
+<h2 class="first">Culling in Apple Photos</h2>
+<p>Picull can also cull photos inside your Photos library. Choose File &gt; Open from Photos (<kbd>⇧⌘O</kbd>) or click Photos in the toolbar. The first time, macOS asks to let Picull use your Photos library; choose full access.</p>
+<ul>
+  <li><b>Pick an album or a date range</b>, not the whole library, so it opens fast.</li>
+  <li><b>Rate exactly as you would a folder.</b> Compare, pick a winner, zoom and undo all work the same.</li>
+</ul>
+<h3>Where your ratings go</h3>
+<p>Photos has no star ratings, so each level becomes a Picull album you'll find in Photos' sidebar. A photo is only ever in one of them; changing its level moves it.</p>
+<table>
+  <tr><th>Picull</th><th>In Photos</th></tr>
+  <tr><td><span class="chip r4">4 Great</span></td><td>Album "piCull - Best", and marked as a Favorite</td></tr>
+  <tr><td><span class="chip r3">3 Light edit</span></td><td>Album "piCull - Keep"</td></tr>
+  <tr><td><span class="chip r2">2 Heavy edit</span></td><td>Album "piCull - Maybe"</td></tr>
+  <tr><td><span class="chip r1">1 Delete</span></td><td>Album "piCull - Rejects"</td></tr>
+</table>
+<p>If you move a photo down from Great, Picull removes the Favorite it added. Favorites you set yourself are never removed. Picull keeps its exact levels in a small file on your Mac.</p>
+<!-- TODO: restore once the Photos screenshot is taken
+<figure>
+  <div class="shot"><img src="photos-window.jpg" alt="Picull culling an album from the Photos library"></div>
+  <figcaption>Culling an album from Photos. The bar under the toolbar shows where the photos come from.</figcaption>
+</figure>
+-->
+</div>
+
+<div class="pagebreak">
+<h3 class="first">Deleting rejects</h3>
+<p>Finish (<kbd>⌘↩</kbd>) can delete everything rated 1 from Photos. It's off unless you tick it. Photos always asks you to confirm, and deleted photos stay in Recently Deleted for 30 days. The Delete key never deletes from Photos.</p>
+<h3>Big albums and date ranges</h3>
+<p>Above 500 photos, Picull warns you and suggests opening the set in parts of 500, a comfortable session each. For a date range it also offers a shorter range that fits in one part. Move between parts with the arrows in the bar under the toolbar, or <kbd>⌘]</kbd> and <kbd>⌘[</kbd>.</p>
+<!-- TODO: restore once the Photos screenshot is taken
+<figure class="narrow">
+  <div class="shot"><img src="photos-picker.jpg" alt="The Open from Photos window warning about a large date range"></div>
+  <figcaption>Opening a large date range: Picull suggests parts of 500, or a shorter range.</figcaption>
+</figure>
+-->
+<h3>Photos stored in iCloud</h3>
+<p>If your library uses Optimize Mac Storage, full-size photos live in iCloud. Picull shows Photos' small preview straight away, says "Downloading full size from iCloud" with a percentage, and loads the next two photos ahead while you look. Skipping past a photo cancels its download. To make everything instant, choose Photos &gt; Settings &gt; iCloud &gt; Download Originals to this Mac, if you have the disk space.</p>
+</div>
+
+<div class="pagebreak">
 <h2 class="first">All the keys</h2>
 <div class="cols">
   <div>
@@ -175,9 +247,11 @@
       <tr><td class="k"><kbd>0</kbd></td><td>Clear the rating</td></tr>
       <tr><td class="k"><kbd>U</kbd></td><td>Jump to the next unrated photo</td></tr>
       <tr><td class="k"><kbd>⌘Z</kbd></td><td>Undo</td></tr>
-      <tr><td class="k"><kbd>Delete</kbd></td><td>Move this photo to the Trash now</td></tr>
+      <tr><td class="k"><kbd>Delete</kbd></td><td>Move this photo to the Trash now (folders only)</td></tr>
       <tr><td class="k"><kbd>⌘↩</kbd></td><td>Finish</td></tr>
       <tr><td class="k"><kbd>⌘O</kbd></td><td>Open a folder</td></tr>
+      <tr><td class="k"><kbd>⇧⌘O</kbd></td><td>Open from Photos</td></tr>
+      <tr><td class="k"><kbd>⌘]</kbd> <kbd>⌘[</kbd></td><td>Next / previous part (Photos)</td></tr>
     </table>
   </div>
   <div>
@@ -202,7 +276,8 @@
   <li><b>Copy photos off the memory card first.</b> Tags don't stick reliably on card file systems.</li>
   <li><b>iCloud folders work.</b> Photos still in the cloud show "Downloading from iCloud" and appear when they arrive.</li>
   <li><b>Subfolders are not scanned.</b> Picull reviews the photos directly inside the folder you open.</li>
-  <li><b>Photos only.</b> Video files are ignored.</li>
+  <li><b>Still photos only.</b> Video files are ignored, in folders and in Photos.</li>
+  <li><b>In Photos, photos are named by date and time</b>, and shot details (shutter, aperture and so on) aren't shown yet.</li>
 </ul>
 
 <h2>Beta feedback</h2>

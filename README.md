@@ -1,6 +1,6 @@
 # Picull (beta)
 
-Fast photo culling for Mac. Open a folder, arrow through it, and press one key per photo. Picull never edits a photo, and there is no library to import into.
+Fast photo culling for Mac. Open a folder or a Photos album, arrow through it, and press one key per photo. Picull never edits a photo, and there is no library to import into.
 
 ![Picull main window](guide/single.jpg)
 
@@ -38,6 +38,7 @@ Full details and every keyboard shortcut are in the [Quickstart guide](Picull%20
 | ⌘Z | Undo | I | Shot details |
 | ⌘↩ | Finish | H | Hide the bars |
 | ⌘O | Open a folder | ? | Show all keys |
+| ⇧⌘O | Open from Photos | ⌘] ⌘[ | Next / previous part (Photos) |
 
 ## Feedback
 
@@ -54,6 +55,7 @@ Requires the Xcode command line tools (`xcode-select --install`).
 ```bash
 ./build.sh      # builds Picull.app in this folder
 ./package.sh    # builds a universal (Apple silicon + Intel) zip for sharing
+Picull.app/Contents/MacOS/Picull --selftest /tmp/picull-test   # runs the automated checks
 ```
 
 Picull is deliberately small: a quick cull and sort, not a photo editor. Windows and Linux ports are welcome if you know those platforms' file management.

@@ -23,6 +23,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
         debugSnapshotIfAsked()
         let args = CommandLine.arguments
+        if let i = args.firstIndex(of: "--photosdemo"), i + 3 < args.count {
+            let log = args[i + 1], source = args[i + 2], shots = args[i + 3]
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                Task { @MainActor in await PhotosDemoShots.run(log: log, source: source, shots: shots) }
+            }
+        }
+        // Debug aid: `--settings-snapshot out.png` saves a picture of the Settings window and quits.
+        if let i = args.firstIndex(of: "--settings-snapshot"), i + 1 < args.count {
+            let out = URL(fileURLWithPath: args[i + 1])
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                // Draw the Settings view in its own window, the same as Picull > Settings shows it.
+                let host = NSHostingView(rootView: SettingsView())
+                let window = NSWindow(contentRect: NSRect(origin: .zero, size: host.fittingSize),
+                                      styleMask: [.titled], backing: .buffered, defer: false)
+                window.appearance = NSAppearance(named: .darkAqua)
+                window.contentView = host
+                window.orderFront(nil)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                    if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
+                        host.cacheDisplay(in: host.bounds, to: rep)
+                        try? rep.representation(using: .png, properties: [:])?.write(to: out)
+                    }
+                    exit(0)
+                }
+            }
+        }
         if let i = args.firstIndex(of: "--photosraw"), i + 1 < args.count {
             let path = args[i + 1]
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) {

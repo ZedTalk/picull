@@ -280,6 +280,7 @@ struct PhotosPickerSheet: View {
         }
         .padding(22)
         .frame(width: 480)
+        .background(Color(nsColor: .windowBackgroundColor))
         .onAppear {
             if Self.startByDate { byDate = true }
             if let f = Self.startFrom { from = f }
@@ -748,6 +749,7 @@ struct FinishSheet: View {
         }
         .padding(22)
         .frame(width: 460)
+        .background(Color(nsColor: .windowBackgroundColor))
     }
 
     private var folderBody: some View {
@@ -781,6 +783,7 @@ struct FinishSheet: View {
         }
         .padding(22)
         .frame(width: 460)
+        .background(Color(nsColor: .windowBackgroundColor))
     }
 }
 
@@ -837,22 +840,42 @@ struct SettingsView: View {
     @AppStorage("createDarktableSidecars") private var createDarktableSidecars = false
     var body: some View {
         Form {
-            Toggle("Go to the next photo after rating", isOn: $autoAdvance)
-            Toggle("Save ratings as XMP for Lightroom, Bridge, Capture One and darktable", isOn: $writeXMP)
-            Text("RAW files get a .xmp sidecar. JPEG and HEIC files get the rating saved inside them. \(lightroomNote)")
-                .font(.callout).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Toggle("darktable user: also create darktable sidecars (photo.ORF.xmp)", isOn: $createDarktableSidecars)
+            Section("Reviewing") {
+                Toggle("Go to the next photo after rating", isOn: $autoAdvance)
+                Stepper(value: $burstGap, in: 1...60, step: 1) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Burst: photos within \(Int(burstGap)) s of each other")
+                        Text("Applies the next time you open a folder or album.")
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            Section("Ratings in other apps") {
+                Toggle(isOn: $writeXMP) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Save ratings as XMP")
+                        Text("For Lightroom, Bridge, Capture One and darktable. RAW files get a .xmp sidecar; JPEG and HEIC files get the rating saved inside them.")
+                            .font(.callout).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                Toggle(isOn: $createDarktableSidecars) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Also create darktable sidecars")
+                        Text("darktable only reads its own sidecars (photo.ORF.xmp). Picull always updates them when they exist; turn this on so darktable sees ratings for photos it hasn't imported yet. Adds one small file per rated photo.")
+                            .font(.callout).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
                 .disabled(!writeXMP)
-            Text("darktable only reads its own sidecars. piCull always updates them when they exist. Turn this on so darktable also sees ratings for photos it hasn't imported yet. It adds one small file per rated photo.")
-                .font(.callout).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Stepper("Photos within \(Int(burstGap)) s of each other count as a burst",
-                    value: $burstGap, in: 1...60, step: 1)
-            Text("The burst setting applies the next time you open a folder.")
-                .font(.callout).foregroundStyle(.secondary)
+                Text(lightroomNote)
+                    .font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
-        .padding(20)
+        .formStyle(.grouped)
         .frame(width: 520)
+        .fixedSize(horizontal: false, vertical: true)
+        .preferredColorScheme(.dark)
     }
 }
