@@ -28,13 +28,13 @@ struct ContentView: View {
                 EmptyState()
             }
         }
-        .background(Color.black)
+        .background(Color.photoBackdrop)
         .overlay(alignment: .bottom) {
             if let toast = lib.toast {
                 Text(toast)
                     .font(.kilter(.title3, weight: .medium))
                     .padding(.horizontal, 18).padding(.vertical, 10)
-                    .background(.ultraThinMaterial, in: Capsule())
+                    .background(Color(white: 0.2), in: RoundedRectangle(cornerRadius: 8))
                     .padding(.bottom, 150)
                     .allowsHitTesting(false)
             }
@@ -58,6 +58,7 @@ struct ContentView: View {
         .navigationTitle(lib.sourceTitle.map { "Picull — \($0)" } ?? "Picull")
         .frame(minWidth: 1060, minHeight: 640)
         .font(.kilter(.body))
+        .tint(.brandBlue)
         .preferredColorScheme(.dark)
     }
 
@@ -90,7 +91,7 @@ struct TopBar: View {
                     Text("\(r.rawValue): \(lib.count(r))")
                         .font(.kilter(.callout).monospacedDigit().weight(.semibold))
                         .padding(.horizontal, 7).padding(.vertical, 2)
-                        .background(r.color.opacity(0.85), in: Capsule())
+                        .background(r.color.opacity(0.85), in: RoundedRectangle(cornerRadius: 6))
                         .foregroundStyle(.black)
                         .help(r.label)
                 }
@@ -109,12 +110,14 @@ struct TopBar: View {
                     .help("Head-to-head through a burst (W)")
                 Button("Finish…") { lib.showFinish = true }
                     .buttonStyle(.borderedProminent)
+                    .tint(.brandBlue)
+                    .foregroundStyle(Color.cream)
             }
             Button("?") { lib.showHelp.toggle() }
         }
         .focusable(false)
         .padding(.horizontal, 12).padding(.vertical, 8)
-        .background(Color(white: 0.12))
+        .background(Color.barBackground)
     }
 }
 
@@ -126,7 +129,7 @@ struct ProgressLine: View {
             let done = lib.items.isEmpty ? 0 : CGFloat(lib.ratedCount) / CGFloat(lib.items.count)
             ZStack(alignment: .leading) {
                 Color(white: 0.2)
-                Color(white: 0.75).frame(width: geo.size.width * done)
+                Color.brandOrangeOnDark.frame(width: geo.size.width * done)
             }
         }
         .frame(height: 2)
@@ -156,7 +159,7 @@ struct PathBar: View {
         .buttonStyle(.plain)
         .focusable(false)
         .help("Show this folder in Finder")
-        .background(Color(white: 0.09))
+        .background(Color.stripBackground)
     }
 }
 
@@ -194,7 +197,7 @@ struct PhotosPathBar: View {
         .font(.kilter(.callout))
         .foregroundStyle(.secondary)
         .padding(.horizontal, 14).padding(.vertical, 4)
-        .background(Color(white: 0.09))
+        .background(Color.stripBackground)
     }
 }
 
@@ -282,6 +285,7 @@ struct PhotosPickerSheet: View {
         .padding(22)
         .frame(width: 480)
         .font(.kilter(.body))
+        .tint(.brandBlue)
         .background(Color(nsColor: .windowBackgroundColor))
         .onAppear {
             if Self.startByDate { byDate = true }
@@ -302,7 +306,7 @@ struct PhotosPickerSheet: View {
         VStack(alignment: .leading, spacing: 8) {
             Label("\(n.formatted()) photos is a lot to load at once, and can make piCull slow.",
                   systemImage: "exclamationmark.triangle.fill")
-                .foregroundStyle(.yellow)
+                .foregroundStyle(Color.brandOrangeOnDark)
                 .fixedSize(horizontal: false, vertical: true)
             Picker("", selection: $inParts) {
                 Text("Open in parts of \(PhotosLink.partSize) (recommended)").tag(true)
@@ -323,7 +327,7 @@ struct PhotosPickerSheet: View {
             }
         }
         .padding(10)
-        .background(Color.yellow.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.brandOrangeOnDark.opacity(0.6), lineWidth: 1))
     }
 
     private var canOpen: Bool {
@@ -411,7 +415,7 @@ struct PhotoPane: View {
     var body: some View {
         GeometryReader { geo in
             ZStack {
-                Color.black
+                Color.photoBackdrop
                 if let img = zoom.on ? (full ?? image) : image {
                     if zoom.on {
                         let size = zoomSize(img)
@@ -483,7 +487,7 @@ struct PhotoPane: View {
                 }
                 .font(.kilter(.callout))
                 .padding(.horizontal, 12).padding(.vertical, 6)
-                .background(.black.opacity(0.6), in: Capsule())
+                .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
                 .padding(12)
                 .allowsHitTesting(false)
             }
@@ -493,12 +497,12 @@ struct PhotoPane: View {
                 Text(slot == 0 ? "←  keep this one" : "keep this one  →")
                     .font(.kilter(.title3, weight: .bold))
                     .padding(.horizontal, 14).padding(.vertical, 6)
-                    .background(.black.opacity(0.6), in: Capsule())
+                    .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
                     .padding(.bottom, 12)
             }
         }
         .overlay {
-            if isActive { Rectangle().strokeBorder(Color.accentColor, lineWidth: 3).allowsHitTesting(false) }
+            if isActive { Rectangle().strokeBorder(Color.brandBlueOnDark, lineWidth: 2).allowsHitTesting(false) }
         }
         .task {
             if PhotosLink.assetID(item.display) != nil {
@@ -582,7 +586,7 @@ struct RatingBadge: View {
             Text("not rated")
                 .font(.kilter(.callout)).foregroundStyle(.secondary)
                 .padding(.horizontal, 10).padding(.vertical, 5)
-                .background(.black.opacity(0.55), in: Capsule())
+                .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 8))
         }
     }
 }
@@ -595,7 +599,8 @@ struct ShowdownBanner: View {
             .lineLimit(1)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 7)
-            .background(Color.accentColor)
+            .foregroundStyle(Color.cream)
+            .background(Color.brandBlue)
     }
 }
 
@@ -622,7 +627,7 @@ struct Filmstrip: View {
                 .padding(.horizontal, 8).padding(.top, 4).padding(.bottom, 6)
             }
             .frame(height: 84)
-            .background(Color(white: 0.08))
+            .background(Color.stripBackground)
             .onChange(of: lib.index) { _ in scroll(proxy, to: lib.index) }
             .onChange(of: lib.right) { r in if let r { scroll(proxy, to: r) } }
             .onAppear { scroll(proxy, to: lib.index) }
@@ -665,7 +670,7 @@ struct ThumbCell: View {
         }
         .overlay {
             if highlight > 0 {
-                Rectangle().strokeBorder(highlight == 1 ? Color.white : Color.accentColor, lineWidth: 3)
+                Rectangle().strokeBorder(highlight == 1 ? Color.white : Color.brandBlueOnDark, lineWidth: 3)
             }
         }
         // A purple bar just above the thumbnail joins photos from the same burst.
@@ -699,7 +704,7 @@ struct HintBar: View {
             .lineLimit(1)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 5)
-            .background(Color(white: 0.12))
+            .background(Color.barBackground)
     }
     private var text: String {
         switch lib.mode {
@@ -752,6 +757,7 @@ struct FinishSheet: View {
         .padding(22)
         .frame(width: 460)
         .font(.kilter(.body))
+        .tint(.brandBlue)
         .background(Color(nsColor: .windowBackgroundColor))
     }
 
@@ -787,6 +793,7 @@ struct FinishSheet: View {
         .padding(22)
         .frame(width: 460)
         .font(.kilter(.body))
+        .tint(.brandBlue)
         .background(Color(nsColor: .windowBackgroundColor))
     }
 }
@@ -828,7 +835,7 @@ struct HelpOverlay: View {
                 Text("Press any key to close").foregroundStyle(.secondary).padding(.top, 6)
             }
             .padding(26)
-            .background(Color(white: 0.15), in: RoundedRectangle(cornerRadius: 14))
+            .background(Color(white: 0.15), in: RoundedRectangle(cornerRadius: 8))
         }
         .onTapGesture { lib.showHelp = false }
     }
@@ -879,6 +886,7 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .font(.kilter(.body))
+        .tint(.brandBlue)
         .frame(width: 520)
         .fixedSize(horizontal: false, vertical: true)
         .preferredColorScheme(.dark)

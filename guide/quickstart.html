@@ -12,57 +12,64 @@
     src: local("Kilter-Medium"), url("../fonts/Kilter-Medium.otf") format("opentype"); }
   @font-face { font-family: "Kilter"; font-weight: 700; font-style: normal; font-display: swap;
     src: local("Kilter-Bold"), url("../fonts/Kilter-Bold.otf") format("opentype"); }
-  @page { size: Letter; margin: 0.65in 0.75in; }
+  /* Paper to the edge of every page: no page margin, and the body's padding
+     repeats on each page (box-decoration-break: clone). */
+  @page { size: Letter; margin: 0; }
+  html { background: #F3EFE8; }
   * { box-sizing: border-box; }
   body {
     font-family: Kilter, "Gill Sans", "Gill Sans MT", sans-serif;
-    font-size: 10.5pt; line-height: 1.45; color: #1d1d1f; margin: 0;
+    font-size: 10.5pt; line-height: 1.38; color: #141619; margin: 0;
+    padding: 0.65in 0.75in; box-decoration-break: clone; -webkit-box-decoration-break: clone;
     -webkit-print-color-adjust: exact; print-color-adjust: exact;
   }
   h1 { font-size: 30pt; font-weight: 700; letter-spacing: -0.02em; margin: 0; }
-  .tagline { font-size: 13pt; color: #6e6e73; margin: 2pt 0 0; }
-  .beta { display: inline-block; font-size: 8.5pt; font-weight: 600; letter-spacing: 0.06em;
-          text-transform: uppercase; color: #fff; background: #1d1d1f; border-radius: 4pt;
+  .tagline { font-size: 13pt; color: rgba(20, 22, 25, 0.62); margin: 2pt 0 0; }
+  .beta { display: inline-block; font-size: 9pt; font-weight: 700;
+          color: #F4EFE8; background: #1F3A5F; border-radius: 4pt;
           padding: 1.5pt 6pt; vertical-align: 9pt; margin-left: 6pt; }
-  h2 { font-size: 14pt; font-weight: 650; letter-spacing: -0.01em; margin: 20pt 0 5pt;
-       padding-top: 10pt; border-top: 0.75pt solid #d2d2d7; break-after: avoid; }
+  h2 { font-size: 14pt; font-weight: 650; letter-spacing: -0.01em; margin: 14pt 0 4pt;
+       padding-top: 6pt; break-after: avoid; break-inside: avoid; }
+  h2::before { content: ""; display: block; width: 24pt; height: 1.5pt; background: #9C4A26; margin-bottom: 6pt; }
+  h2.first::before, .pagebreak h2:first-child::before { margin-top: 0; }
   h3 { font-size: 10.5pt; font-weight: 650; margin: 10pt 0 2pt; break-after: avoid; }
   p { margin: 0 0 6pt; }
   ul, ol { margin: 0 0 6pt; padding-left: 16pt; }
   li { margin-bottom: 2.5pt; }
   .lede { font-size: 11.5pt; margin-top: 12pt; }
-  .muted { color: #6e6e73; }
+  .muted { color: rgba(20, 22, 25, 0.62); }
+  a { color: #1F3A5F; }
   kbd {
     font-family: Kilter, "Gill Sans", "Gill Sans MT", sans-serif; font-size: 9pt; font-weight: 600;
     display: inline-block; min-width: 15pt; text-align: center; padding: 0.5pt 4.5pt;
-    border: 0.75pt solid #c7c7cc; border-bottom-width: 1.5pt; border-radius: 4pt;
-    background: #f5f5f7; color: #1d1d1f; white-space: nowrap;
+    border: 0.75pt solid rgba(20, 22, 25, 0.25); border-bottom-width: 1.5pt; border-radius: 4pt;
+    background: rgba(20, 22, 25, 0.04); color: #141619; white-space: nowrap;
   }
   .chip { display: inline-block; font-size: 9pt; font-weight: 700; color: #000; border-radius: 9pt;
           padding: 0.5pt 7pt; white-space: nowrap; }
   .r1 { background: #ff5a52; } .r2 { background: #ff9f43; } .r3 { background: #ffd43b; } .r4 { background: #5ad15f; }
   .burst { display: inline-block; width: 22pt; height: 3pt; background: #bf5af2; vertical-align: middle; }
   table { border-collapse: collapse; width: 100%; margin: 4pt 0 8pt; break-inside: avoid; }
-  th { text-align: left; font-size: 8.5pt; font-weight: 600; color: #6e6e73; text-transform: uppercase;
-       letter-spacing: 0.04em; padding: 3pt 8pt 3pt 0; border-bottom: 0.75pt solid #d2d2d7; }
-  td { padding: 4pt 8pt 4pt 0; border-bottom: 0.5pt solid #e5e5ea; vertical-align: top; }
+  th { text-align: left; font-size: 9pt; font-weight: 700; color: rgba(20, 22, 25, 0.62);
+       padding: 3pt 8pt 3pt 0; border-bottom: 0.75pt solid rgba(20, 22, 25, 0.2); }
+  td { padding: 3pt 8pt 3pt 0; border-bottom: 0.5pt solid rgba(20, 22, 25, 0.1); vertical-align: top; }
   td.k { white-space: nowrap; width: 1%; padding-right: 14pt; }
   figure { margin: 12pt auto 6pt; width: 88%; break-inside: avoid; }
-  .shot { border-radius: 7pt; overflow: hidden; border: 0.75pt solid #c7c7cc; background: #1e1e1e; }
+  .shot { border-radius: 7pt; overflow: hidden; border: 0.75pt solid rgba(20, 22, 25, 0.25); background: #1c1c1c; }
   /* The capture has an empty title strip at the top; pull it out of view. */
   .shot img { display: block; width: 100%; margin-top: -3%; }
   figure.narrow { width: 62%; }
-  code { font-family: Kilter, "Gill Sans", sans-serif; font-size: 9.5pt; background: #f5f5f7; padding: 0 3pt; border-radius: 3pt; }
+  code { font-family: Kilter, "Gill Sans", sans-serif; font-size: 9.5pt; background: rgba(20, 22, 25, 0.06); padding: 0 3pt; border-radius: 3pt; }
   .pagebreak h3:first-child, h3.first { margin-top: 0; }
-  figcaption { font-size: 9pt; color: #6e6e73; margin-top: 5pt; text-align: center; }
-  .note { background: #f5f5f7; border-radius: 7pt; padding: 8pt 11pt; margin: 8pt 0; break-inside: avoid; }
+  figcaption { font-size: 9pt; color: rgba(20, 22, 25, 0.62); margin-top: 5pt; text-align: center; }
+  .note { border-left: 1.5pt solid #9C4A26; padding: 2pt 0 2pt 11pt; margin: 10pt 0; break-inside: avoid; }
   .note p:last-child, .note ul:last-child { margin-bottom: 0; }
   .cols { display: flex; gap: 22pt; }
   .cols > div { flex: 1; }
   section { break-inside: avoid; }
   .pagebreak { break-before: page; }
-  .pagebreak h2:first-child, h2.first { border-top: none; padding-top: 0; margin-top: 0; }
-  footer { margin-top: 14pt; font-size: 8.5pt; color: #8e8e93; text-align: center; }
+  .pagebreak h2:first-child, h2.first { padding-top: 0; margin-top: 0; }
+  footer { margin-top: 14pt; font-size: 8.5pt; color: rgba(20, 22, 25, 0.5); text-align: center; }
 </style>
 </head>
 <body>
