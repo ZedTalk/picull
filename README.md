@@ -2,6 +2,8 @@
 
 Fast photo culling for Mac. Open a folder, arrow through it, and press one key per photo. Picull never edits a photo, and there is no library to import into.
 
+[![Tip jar on Ko-fi](https://img.shields.io/badge/Ko--fi-Tip_jar-9C4A26?logo=kofi&logoColor=F4EFE8&labelColor=9C4A26)](https://ko-fi.com/zedtalk)
+
 ![Picull main window](guide/single.jpg)
 
 ## Download
@@ -57,6 +59,10 @@ Requires the Xcode command line tools (`xcode-select --install`).
 ```
 
 Picull is deliberately small: a quick cull and sort, not a photo editor. Windows and Linux ports are welcome if you know those platforms' file management.
+
+## Support
+
+I'm building Picull on my own time. If it speeds up your culling, a tip on [Ko-fi](https://ko-fi.com/zedtalk) helps me keep it going.
 
 ## License
 

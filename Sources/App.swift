@@ -106,6 +106,10 @@ struct PhotoRaterApp: App {
                 Divider()
                 Button("Show Keys (?)") { lib.showHelp = true }
             }
+            // Tip jar link. Not for a Mac App Store build: Apple rejects apps with tip links.
+            CommandGroup(after: .help) {
+                Button("Tip Jar…") { NSWorkspace.shared.open(URL(string: "https://ko-fi.com/zedtalk")!) }
+            }
         }
         Settings { SettingsView() }
     }
