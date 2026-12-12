@@ -114,6 +114,10 @@ enum SelfTest {
         check(["a1.jpg", "a1.dng", "a1.xmp", "a2.jpg"].allSatisfy { fm.fileExists(atPath: fakeTrash.appendingPathComponent($0).path) }, "Finish trashed the 1s, RAW and sidecar included")
         check(lib.items.map(\.id) == ["b1", "c1", "c2"] && lib.items[1].rating == .heavyEdit, "the rest stayed, with ratings kept")
 
+        let bundled = (try? FileManager.default.contentsOfDirectory(
+            at: Bundle.main.resourceURL!.appendingPathComponent("Fonts"), includingPropertiesForKeys: nil))?.count ?? 0
+        check(bundled == 4 && NSFont(name: "Kilter-Regular", size: 12) != nil && NSFont(name: "Kilter-Bold", size: 12) != nil,
+              "Kilter is bundled in the app (\(bundled) styles) and available to it")
         print(failures == 0 ? "ALL PASSED" : "\(failures) FAILED")
         return failures == 0
     }

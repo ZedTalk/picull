@@ -32,7 +32,7 @@ struct ContentView: View {
         .overlay(alignment: .bottom) {
             if let toast = lib.toast {
                 Text(toast)
-                    .font(.title3.weight(.medium))
+                    .font(.kilter(.title3, weight: .medium))
                     .padding(.horizontal, 18).padding(.vertical, 10)
                     .background(.ultraThinMaterial, in: Capsule())
                     .padding(.bottom, 150)
@@ -57,6 +57,7 @@ struct ContentView: View {
         }
         .navigationTitle(lib.sourceTitle.map { "Picull — \($0)" } ?? "Picull")
         .frame(minWidth: 1060, minHeight: 640)
+        .font(.kilter(.body))
         .preferredColorScheme(.dark)
     }
 
@@ -87,7 +88,7 @@ struct TopBar: View {
                     .lineLimit(1).fixedSize()
                 ForEach(Rating.allCases) { r in
                     Text("\(r.rawValue): \(lib.count(r))")
-                        .font(.callout.monospacedDigit().weight(.semibold))
+                        .font(.kilter(.callout).monospacedDigit().weight(.semibold))
                         .padding(.horizontal, 7).padding(.vertical, 2)
                         .background(r.color.opacity(0.85), in: Capsule())
                         .foregroundStyle(.black)
@@ -147,7 +148,7 @@ struct PathBar: View {
                     .lineLimit(1).truncationMode(.head)
                 Spacer()
             }
-            .font(.callout)
+            .font(.kilter(.callout))
             .foregroundStyle(.secondary)
             .padding(.horizontal, 14).padding(.vertical, 4)
             .contentShape(Rectangle())
@@ -190,7 +191,7 @@ struct PhotosPathBar: View {
             }
         }
         .focusable(false)
-        .font(.callout)
+        .font(.kilter(.callout))
         .foregroundStyle(.secondary)
         .padding(.horizontal, 14).padding(.vertical, 4)
         .background(Color(white: 0.09))
@@ -223,7 +224,7 @@ struct PhotosPickerSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Cull from Photos").font(.title2.bold())
+            Text("Cull from Photos").font(.kilter(.title2, weight: .bold))
             switch access {
             case .undecided:
                 Text("piCull needs your permission to see and organize your Photos library.")
@@ -237,7 +238,7 @@ struct PhotosPickerSheet: View {
             case .allowed, .limited:
                 if access == .limited {
                     Text("piCull can only see the photos you chose to share with it.")
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(.kilter(.callout)).foregroundStyle(.secondary)
                 }
                 Picker("", selection: $byDate) {
                     Text("Album").tag(false)
@@ -267,7 +268,7 @@ struct PhotosPickerSheet: View {
                 }
                 if let n = selectedCount, n > PhotosLink.partSize { bigSetWarning(n) }
                 Text("Ratings show up in Photos as albums: piCull - Best (also a Favorite), Keep, Maybe and Rejects.")
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.kilter(.callout)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack {
@@ -280,6 +281,7 @@ struct PhotosPickerSheet: View {
         }
         .padding(22)
         .frame(width: 480)
+        .font(.kilter(.body))
         .background(Color(nsColor: .windowBackgroundColor))
         .onAppear {
             if Self.startByDate { byDate = true }
@@ -311,7 +313,7 @@ struct PhotosPickerSheet: View {
             if byDate, let s = suggestion {
                 HStack {
                     Text("Or narrow the dates to \(s.count.formatted()) photos, up to \(Calendar.current.date(byAdding: .day, value: -1, to: s.end)!.formatted(date: .abbreviated, time: .omitted)).")
-                        .font(.callout)
+                        .font(.kilter(.callout))
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer()
                     Button("Use These Dates") {
@@ -363,7 +365,7 @@ struct EmptyState: View {
     var body: some View {
         VStack(spacing: 16) {
             Text(lib.sourceTitle == nil ? "Open a folder of photos to start" : "No photos left here")
-                .font(.title2)
+                .font(.kilter(.title2))
             Text("You can also drag a folder onto this window, or cull an album from your Photos library.")
                 .foregroundStyle(.secondary)
             HStack(spacing: 12) {
@@ -479,7 +481,7 @@ struct PhotoPane: View {
                     ProgressView().controlSize(.small)
                     Text("Downloading full size from iCloud" + (cloudProgress.map { " · \(Int($0 * 100))%" } ?? "…"))
                 }
-                .font(.callout)
+                .font(.kilter(.callout))
                 .padding(.horizontal, 12).padding(.vertical, 6)
                 .background(.black.opacity(0.6), in: Capsule())
                 .padding(12)
@@ -489,7 +491,7 @@ struct PhotoPane: View {
         .overlay(alignment: .bottom) {
             if lib.mode == .showdown {
                 Text(slot == 0 ? "←  keep this one" : "keep this one  →")
-                    .font(.title3.weight(.semibold))
+                    .font(.kilter(.title3, weight: .bold))
                     .padding(.horizontal, 14).padding(.vertical, 6)
                     .background(.black.opacity(0.6), in: Capsule())
                     .padding(.bottom, 12)
@@ -554,9 +556,9 @@ struct PhotoPane: View {
                 }
                 if zoom.on { Text(full == nil ? "loading 1:1…" : "1:1").foregroundStyle(.secondary) }
             }
-            .font(.callout)
+            .font(.kilter(.callout))
             if lib.showInfo, let info {
-                Text(info).font(.caption).foregroundStyle(.secondary)
+                Text(info).font(.kilter(.caption)).foregroundStyle(.secondary)
             }
         }
         .padding(.horizontal, 10).padding(.vertical, 5)
@@ -570,15 +572,15 @@ struct RatingBadge: View {
     var body: some View {
         if let r = rating {
             HStack(spacing: 8) {
-                Text("\(r.rawValue)").font(.system(size: 30, weight: .heavy, design: .rounded))
-                Text(r.label).font(.headline)
+                Text("\(r.rawValue)").font(.kilter(size: 30, weight: .bold))
+                Text(r.label).font(.kilter(.headline, weight: .bold))
             }
             .foregroundStyle(.black)
             .padding(.horizontal, 14).padding(.vertical, 6)
             .background(r.color, in: RoundedRectangle(cornerRadius: 10))
         } else {
             Text("not rated")
-                .font(.callout).foregroundStyle(.secondary)
+                .font(.kilter(.callout)).foregroundStyle(.secondary)
                 .padding(.horizontal, 10).padding(.vertical, 5)
                 .background(.black.opacity(0.55), in: Capsule())
         }
@@ -589,7 +591,7 @@ struct ShowdownBanner: View {
     @EnvironmentObject var lib: Library
     var body: some View {
         Text("Which is better?  ←  or  →   ·   2 3 4 rates the outlined photo and moves on   ·   \(lib.showdownRemaining) more after this")
-            .font(.headline)
+            .font(.kilter(.headline, weight: .bold))
             .lineLimit(1)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 7)
@@ -655,7 +657,7 @@ struct ThumbCell: View {
 
             if let r = item.rating {
                 Text("\(r.rawValue)")
-                    .font(.caption.weight(.heavy))
+                    .font(.kilter(.caption, weight: .bold))
                     .foregroundStyle(.black)
                     .padding(.horizontal, 6).padding(.vertical, 1)
                     .background(r.color)
@@ -692,7 +694,7 @@ struct HintBar: View {
     @EnvironmentObject var lib: Library
     var body: some View {
         Text(text)
-            .font(.callout)
+            .font(.kilter(.callout))
             .foregroundStyle(.secondary)
             .lineLimit(1)
             .frame(maxWidth: .infinity)
@@ -729,13 +731,13 @@ struct FinishSheet: View {
     /// Photos: ratings are already in the albums; deleting rejects is optional.
     private var photosBody: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Finish").font(.title2.bold())
+            Text("Finish").font(.kilter(.title2, weight: .bold))
             Text("Your ratings are already in Photos: piCull - Best (also marked as Favorites), Keep, Maybe and Rejects.")
                 .fixedSize(horizontal: false, vertical: true)
             Toggle("Delete the \(lib.count(.delete)) rated 1 (Delete) from Photos", isOn: $deleteRejects)
                 .disabled(lib.count(.delete) == 0)
             Text("Photos will ask you to confirm. Deleted photos stay in Recently Deleted for 30 days, so you can still get them back.")
-                .font(.callout).foregroundStyle(.secondary)
+                .font(.kilter(.callout)).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()
@@ -749,23 +751,24 @@ struct FinishSheet: View {
         }
         .padding(22)
         .frame(width: 460)
+        .font(.kilter(.body))
         .background(Color(nsColor: .windowBackgroundColor))
     }
 
     private var folderBody: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Finish this folder").font(.title2.bold())
+            Text("Finish this folder").font(.kilter(.title2, weight: .bold))
             Toggle("Move \(lib.count(.great)) rated 4 (Great) to “\(Library.editFolderName)”", isOn: $move4)
             Toggle("Move \(lib.count(.lightEdit)) rated 3 (Light edit) to “\(Library.editFolderName)”", isOn: $move3)
             Toggle("Move \(lib.count(.heavyEdit)) rated 2 (Heavy edit) to “\(Library.editFolderName)”", isOn: $move2)
             Toggle("Send \(lib.count(.delete)) rated 1 (Delete) to the Trash", isOn: $trash1)
             if UserDefaults.standard.object(forKey: "writeXMP") as? Bool ?? true {
                 Text(lightroomNote)
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.kilter(.callout)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Text("Photos you don't move stay where they are and keep their tags. Trashed photos can be put back from the Trash. This step can't be undone with ⌘Z.")
-                .font(.callout).foregroundStyle(.secondary)
+                .font(.kilter(.callout)).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()
@@ -783,6 +786,7 @@ struct FinishSheet: View {
         }
         .padding(22)
         .frame(width: 460)
+        .font(.kilter(.body))
         .background(Color(nsColor: .windowBackgroundColor))
     }
 }
@@ -814,10 +818,10 @@ struct HelpOverlay: View {
         ZStack {
             Color.black.opacity(0.7)
             VStack(alignment: .leading, spacing: 9) {
-                Text("Keys").font(.title2.bold())
+                Text("Keys").font(.kilter(.title2, weight: .bold))
                 ForEach(rows, id: \.0) { row in
                     HStack(alignment: .firstTextBaseline) {
-                        Text(row.0).font(.body.monospaced().weight(.semibold)).frame(width: 170, alignment: .leading)
+                        Text(row.0).font(.kilter(.body, weight: .bold).weight(.semibold)).frame(width: 170, alignment: .leading)
                         Text(row.1)
                     }
                 }
@@ -846,7 +850,7 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Burst: photos within \(Int(burstGap)) s of each other")
                         Text("Applies the next time you open a folder or album.")
-                            .font(.callout).foregroundStyle(.secondary)
+                            .font(.kilter(.callout)).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -855,7 +859,7 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Save ratings as XMP")
                         Text("For Lightroom, Bridge, Capture One and darktable. RAW files get a .xmp sidecar; JPEG and HEIC files get the rating saved inside them.")
-                            .font(.callout).foregroundStyle(.secondary)
+                            .font(.kilter(.callout)).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -863,17 +867,18 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Also create darktable sidecars")
                         Text("darktable only reads its own sidecars (photo.ORF.xmp). Picull always updates them when they exist; turn this on so darktable sees ratings for photos it hasn't imported yet. Adds one small file per rated photo.")
-                            .font(.callout).foregroundStyle(.secondary)
+                            .font(.kilter(.callout)).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .disabled(!writeXMP)
                 Text(lightroomNote)
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.kilter(.callout)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
         .formStyle(.grouped)
+        .font(.kilter(.body))
         .frame(width: 520)
         .fixedSize(horizontal: false, vertical: true)
         .preferredColorScheme(.dark)

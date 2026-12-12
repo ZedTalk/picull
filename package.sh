@@ -3,6 +3,22 @@
 # Run: ./package.sh     Output: Picull-<version>-beta.zip in this folder.
 set -euo pipefail
 cd "$(dirname "$0")"
+
+# Kilter, the house font. A local copy lives in fonts/ (kept out of git, so the
+# public repo doesn't redistribute it) and is refreshed from ~/Brand when that exists.
+copy_kilter() {
+    local brand="$HOME/Brand/Kilter/master/Kilter/OTF"
+    mkdir -p fonts
+    if [ -d "$brand" ]; then
+        for f in Light Regular Medium Bold; do cp "$brand/Kilter-$f.otf" fonts/ 2>/dev/null || true; done
+    fi
+    if ls fonts/Kilter-*.otf >/dev/null 2>&1; then
+        mkdir -p "$1/Contents/Resources/Fonts"
+        cp fonts/Kilter-*.otf "$1/Contents/Resources/Fonts/"
+    else
+        echo "Note: Kilter not found; the app will use the system font."
+    fi
+}
 HERE="$(pwd)"
 
 VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Info.plist)
@@ -29,6 +45,7 @@ for arch in arm64 x86_64; do
 done
 lipo -create "$WORK/Picull-arm64" "$WORK/Picull-x86_64" -output "$APP/Contents/MacOS/Picull"
 cp Info.plist "$APP/Contents/Info.plist"
+copy_kilter "$APP"
 xattr -cr "$APP"
 codesign --force --sign - "$APP"
 codesign --verify --strict "$APP"

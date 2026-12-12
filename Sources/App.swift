@@ -5,6 +5,7 @@ import SwiftUI
 enum Main {
     @MainActor
     static func main() {
+        Kilter.register()
         let args = CommandLine.arguments
         if let i = args.firstIndex(of: "--selftest"), i + 1 < args.count {
             let root = URL(fileURLWithPath: args[i + 1])
