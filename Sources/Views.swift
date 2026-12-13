@@ -58,7 +58,6 @@ struct ContentView: View {
         .navigationTitle(lib.sourceTitle.map { "Picull — \($0)" } ?? "Picull")
         .frame(minWidth: 1060, minHeight: 640)
         .font(.kilter(.body))
-        .tint(.brandBlue)
         .preferredColorScheme(.dark)
     }
 
@@ -98,10 +97,18 @@ struct TopBar: View {
             }
             Spacer(minLength: 0).layoutPriority(-2)
             if !lib.items.isEmpty {
-                Toggle("Unrated Only", isOn: Binding(get: { lib.unratedOnly },
-                                                     set: { _ in lib.toggleUnratedOnly() }))
-                    .toggleStyle(.button)
-                    .help("Hide photos you've already rated (F)")
+                // On: filled brand blue with cream text, like Finish. Off: a plain button.
+                Group {
+                    if lib.unratedOnly {
+                        Button("Unrated Only") { lib.toggleUnratedOnly() }
+                            .buttonStyle(.borderedProminent)
+                            .tint(.brandBlue)
+                            .foregroundStyle(Color.cream)
+                    } else {
+                        Button("Unrated Only") { lib.toggleUnratedOnly() }
+                    }
+                }
+                .help("Hide photos you've already rated (F)")
                 Button(lib.mode == .compare ? "Exit Compare" : "Compare") { lib.toggleCompare() }
                     .disabled(lib.mode == .showdown)
                     .help("Two photos side by side (C)")
@@ -276,7 +283,7 @@ struct PhotosPickerSheet: View {
             }
             HStack {
                 Spacer()
-                Button("Cancel") { lib.showPhotosPicker = false }.keyboardShortcut(.cancelAction)
+                Button("Cancel") { lib.showPhotosPicker = false }.keyboardShortcut(.cancelAction).tint(Color(white: 0.9))
                 Button("Open") { open() }
                     .keyboardShortcut(.defaultAction)
                     .disabled(!canOpen)
@@ -746,7 +753,7 @@ struct FinishSheet: View {
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()
-                Button("Cancel") { lib.showFinish = false }.keyboardShortcut(.cancelAction)
+                Button("Cancel") { lib.showFinish = false }.keyboardShortcut(.cancelAction).tint(Color(white: 0.9))
                 Button("Done") {
                     lib.showFinish = false
                     lib.finishPhotos(deleteRejects: deleteRejects && lib.count(.delete) > 0)
@@ -778,7 +785,7 @@ struct FinishSheet: View {
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()
-                Button("Cancel") { lib.showFinish = false }.keyboardShortcut(.cancelAction)
+                Button("Cancel") { lib.showFinish = false }.keyboardShortcut(.cancelAction).tint(Color(white: 0.9))
                 Button("Do It") {
                     var move: Set<Rating> = []
                     if move4 { move.insert(.great) }
