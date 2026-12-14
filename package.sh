@@ -16,7 +16,8 @@ copy_kilter() {
         mkdir -p "$1/Contents/Resources/Fonts"
         cp fonts/Kilter-*.otf "$1/Contents/Resources/Fonts/"
     else
-        echo "Note: Kilter not found; the app will use the system font."
+        echo "Error: Kilter not found in fonts/ - a release must ship with it." >&2
+        exit 1
     fi
 }
 HERE="$(pwd)"
@@ -39,7 +40,7 @@ if ! xcode-select -p | grep -q "Xcode"; then
 fi
 
 for arch in arm64 x86_64; do
-    swiftc -O -swift-version 5 -parse-as-library "${SDK_ARGS[@]}" \
+    swiftc -O -swift-version 5 -parse-as-library ${SDK_ARGS[@]+"${SDK_ARGS[@]}"} \
         -target "$arch-apple-macos14.0" Sources/*.swift -o "$WORK/Picull-$arch" 2>"$WORK/build-$arch.log" \
         || { grep "error:" "$WORK/build-$arch.log"; exit 1; }
 done
